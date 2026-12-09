@@ -177,6 +177,9 @@ details.card>summary{cursor:pointer;font-size:16px;display:flex;align-items:cent
 details.acc{background:var(--gl);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}details.acc>summary{font-weight:600}
 .pf{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:14px 16px;margin:10px 0;background:linear-gradient(135deg,color-mix(in srgb,var(--tc,var(--ac)) 9%,var(--sf)),var(--sf));border:1px solid var(--glb);border-left:8px solid var(--tc,var(--ac));border-radius:18px;box-shadow:0 4px 14px rgba(58,28,66,.07)}.pf-n{display:flex;align-items:center;gap:12px;font-size:18px;font-weight:700;min-width:230px}.av{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;color:#fff;font-style:normal;font-weight:800;font-size:17px}
 @media (max-width:700px){.rtr{grid-template-columns:1fr}.ghead .gh-btn{margin-left:0}.gbig{font-size:24px}}
+.nb{position:relative}.nb .nd{position:absolute;top:4px;right:4px;width:10px;height:10px;border-radius:50%;border:2px solid #4a2058;background:#4cc38a}.nb .nd.off{background:#f4b400}.nb .nd.man{background:#9aa3b8}.nb .nd.sync{background:#6aa8ff}.nb .nd.bad{background:#f08080}.nb .nn{position:absolute;bottom:1px;right:0;min-width:17px;height:17px;border-radius:9px;background:#f4b400;color:#241b00;font:700 10px/17px system-ui;text-align:center;padding:0 4px}.nb .nn.r{background:#f08080;color:#fff}
+.rd{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:#4cc38a}.rd.off{background:#f4b400}.rd.man{background:#9aa3b8}.rd.sync{background:#6aa8ff}.rd.bad{background:#f08080}
+.rlist{margin:6px 0 10px;padding:0;list-style:none;max-height:34vh;overflow:auto}.rlist li{padding:6px 8px;border-bottom:1px solid var(--ln);font-size:13px;display:flex;gap:8px;align-items:center}.rlist li span{flex:1}.rlist li.cf{background:rgba(240,128,128,.12)}
 </style></head><body><div id="app"><div class="boot" style="padding:40px;font:16px system-ui;color:#51205d">Cargando GIM…<span id="bootmsg" style="font-size:13px;opacity:.7"></span></div></div><div id="modal" onclick="if(event.target===this&&this.dataset.fuera)cerrar()"></div><div id="toast"></div><div id="proy"></div><div id="imp"></div>
 <script id="gim-main" type="text/plain">
 const SU='https://bbdvflbykohleyctiinj.supabase.co',SK='sb_publishable_URQ87m7Tiq96RUHGtvX29Q_lYroaqM4'; // Clave publishable pública del proyecto compartido. Nunca usar service_role.
@@ -207,14 +210,20 @@ function groupPalette(group){
   return {bg:`hsl(${hue} ${sat}% ${light}%)`,tint:`hsl(${hue} 72% 97%)`,accent:`hsl(${hue} 56% ${accentLight}%)`};
 }
 const TIPOS=[{key:'X',name:'Xilófonos',prefix:'X'},{key:'U',name:'Ukeleles',prefix:'U'}];
-const sb=supabase.createClient(SU.replace(/\/(rest\/v1)?\/*$/,''),SK.trim(),{auth:{lock:(n,w,f)=>f()}}),$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const NET=(()=>{try{return{manual:false,debilHasta:0,okHasta:0,...JSON.parse(localStorage.getItem('gim_red')||'{}'),okHasta:0}}catch{return{manual:false,debilHasta:0,okHasta:0}}})();
+const ESPERA_DATOS=25000,ESPERA_PRUEBA=5000,PAUSA_DEBIL=90000,guardaNet=()=>{try{localStorage.setItem('gim_red',JSON.stringify({manual:NET.manual,debilHasta:NET.debilHasta}))}catch{}};
+const sinRedYa=()=>NET.manual||NET.debilHasta>Date.now()||navigator.onLine===false;
+// Toda petición a Supabase tiene un tiempo máximo y no se intenta si ya sabemos que no hay cobertura
+function gfetch(url,op){op=op||{};if(sinRedYa())return Promise.reject(new TypeError('Sin conexión: esta acción necesita cobertura'));const c=new AbortController(),t=setTimeout(()=>c.abort(),ESPERA_DATOS);if(op.signal)op.signal.addEventListener('abort',()=>c.abort());return fetch(url,{...op,signal:c.signal}).finally(()=>clearTimeout(t))}
+const sb=supabase.createClient(SU.replace(/\/(rest\/v1)?\/*$/,''),SK.trim(),{auth:{lock:(n,w,f)=>f()},global:{fetch:gfetch}}),$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fd=d=>d?new Date(d).toLocaleDateString('es-ES'):'',pad=n=>String(n).padStart(2,'0');
-const TOKEN=new URLSearchParams(location.search).get('t'),T=!!TOKEN;
+const TOKEN=(()=>{const p=new URLSearchParams(location.search).get('t');try{const hayJefe=Object.keys(localStorage).some(k=>/^sb-.+-auth-token$/.test(k));if(p){if(!hayJefe)localStorage.setItem('gim_tok',p);return p}if(!hayJefe)return localStorage.getItem('gim_tok')||null}catch(e){}return p||null})(),T=!!TOKEN;
 const S={tab:'horario',g:null,fil:'abiertas',D:null,cursos:[],cid:null,enl:[]};
 const D=()=>S.D,G=id=>D().grupos.find(g=>g.id==id),opt=(a,sel)=>a.map(([v,t])=>`<option value="${esc(v)}" ${v==sel?'selected':''}>${esc(t)}</option>`).join('');
 function toast(m,e){const t=$('#toast');t.textContent=m;t.className=e?'e':'';t.style.display='block';setTimeout(()=>t.style.display='none',3500)}
-async function q(p){const r=await p;if(r.error){toast(r.error.message,1);throw r.error}return r.data}
-function modal(h,fuera){const m=$('#modal');m.innerHTML=`<div>${h}</div>`;m.style.display='flex';m.dataset.fuera=fuera?'1':''}function cerrar(){$('#modal').style.display='none'}
+let QUIET=false;
+async function q(p){const r=await p;if(r.error){if(!(QUIET&&clasif(r.error)=='red'))toast(r.error.message,1);throw r.error}return r.data}
+function modal(h,fuera){const m=$('#modal');m.innerHTML=`<div>${h}</div>`;m.style.display='flex';m.dataset.fuera=fuera?'1':''}function cerrar(){$('#modal').style.display='none';if(S.pendRender){S.pendRender=0;render()}}
 theme(localStorage.getItem('gim_theme')=='d');
 
 
@@ -223,19 +232,140 @@ theme(localStorage.getItem('gim_theme')=='d');
 
 
 sb.auth.onAuthStateChange(async ev=>{if(ev=='PASSWORD_RECOVERY'){const p=prompt('Nueva contraseña (mínimo 6 caracteres):');if(p){const{error}=await sb.auth.updateUser({password:p});toast(error?error.message:'Contraseña actualizada',!!error)}cargar()}});
-async function salir(){if(T){history.replaceState(null,'',location.pathname);$('#app').innerHTML='<main><div class="card"><h2>Sesión cerrada</h2><p class="mu">Ya puedes cerrar esta pestaña.</p></div></main>';window.close()}else{await sb.auth.signOut();authView()}}
+async function salir(){
+ if(COLA.length)await enviarCola(true).catch(()=>{});
+ if(COLA.length&&!confirm('Hay '+COLA.length+' cambio(s) sin enviar por falta de cobertura. Si sales ahora se perderán.\n¿Salir de todos modos?'))return;
+ if(PRIV.borrarAlSalir){COLA=[];CONF=[];salvaCola();salvaConf();try{await kvDel(DK)}catch(e){}}
+ try{localStorage.removeItem('gim_tok')}catch(e){}
+ if(T){history.replaceState(null,'',location.pathname);$('#app').innerHTML='<main><div class="card"><h2>Sesión cerrada</h2><p class="mu">Ya puedes cerrar esta pestaña.</p></div></main>';window.close()}
+ else{await Promise.race([sb.auth.signOut(sinRedYa()?{scope:'local'}:undefined).catch(()=>{}),new Promise(r=>setTimeout(r,4000))]);try{Object.keys(localStorage).filter(k=>/^sb-.+-auth-token$/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}S.D=null;authView()}}
 
 // ===== DATOS =====
-async function cargar(){S.cal=null;S.stAll=null;
+// ===== MODO SIN CONEXIÓN =====
+// La app abre con la copia guardada en el dispositivo; las acciones de clase y de alumnado se anotan en una
+// cola que se envía sola cuando hay cobertura (al hacerlas, al volver la señal, al ocultar la pantalla y cada minuto).
+const PRIV={borrarAlSalir:true,caducaDias:14};   // privacidad de la copia local (pendiente de decidir): aquí se cambia
+const CK=T?'t'+String(TOKEN).slice(0,12):'jefe',COLA_K='gim_cola_'+CK,CONF_K='gim_conf_'+CK,DK='datos:'+CK;
+const lsGet=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')||d}catch(e){return d}},lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+let COLA=lsGet(COLA_K,[]),CONF=lsGet(CONF_K,[]),FLUSH=false,ACC_ERR='',ultAviso=0;
+const salvaCola=()=>lsSet(COLA_K,COLA),salvaConf=()=>lsSet(CONF_K,CONF);
+const uid=()=>(window.crypto&&crypto.randomUUID?crypto.randomUUID():'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,10));
+// --- copia local de los datos (IndexedDB; si no hay, localStorage)
+let _db=null;const idb=()=>_db||(_db=new Promise(r=>{try{const rq=indexedDB.open('gim-local',1);rq.onupgradeneeded=()=>rq.result.createObjectStore('kv');rq.onsuccess=()=>r(rq.result);rq.onerror=rq.onblocked=()=>r(null);setTimeout(()=>r(null),2500)}catch(e){r(null)}}));
+async function kvGet(k){const db=await idb();if(!db)return lsGet('gim_kv_'+k,null);return new Promise(r=>{try{const t=db.transaction('kv').objectStore('kv').get(k);t.onsuccess=()=>r(t.result||null);t.onerror=()=>r(null)}catch(e){r(null)}})}
+async function kvSet(k,v){const db=await idb();if(!db)return lsSet('gim_kv_'+k,v);return new Promise(r=>{try{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>r(true);t.onerror=t.onabort=()=>r(false)}catch(e){r(false)}})}
+async function kvDel(k){try{localStorage.removeItem('gim_kv_'+k)}catch(e){}const db=await idb();if(!db)return;return new Promise(r=>{try{const t=db.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=()=>r(true);t.onerror=t.onabort=()=>r(false)}catch(e){r(false)}})}
+let cacheT=null;const guardaCacheSoon=()=>{clearTimeout(cacheT);cacheT=setTimeout(guardaCache,700)};
+async function guardaCache(){if(!S.D)return;try{await kvSet(DK,{v:1,ts:S.datosTs||Date.now(),D:S.D,enl:S.enl||[],cursos:S.cursos||[],cid:S.cid,stRows:S.stRows||null,stFalla:!!S.stFalla})}catch(e){}}
+async function cargaCache(){const c=await kvGet(DK);if(!c||!c.D)return false;
+ if(PRIV.caducaDias&&Date.now()-c.ts>PRIV.caducaDias*864e5&&!COLA.length){await kvDel(DK);return false}
+ Object.assign(S,{D:c.D,enl:c.enl||[],cursos:c.cursos||[],cid:c.cid||S.cid,stRows:c.stRows||null,stFalla:!!c.stFalla,datosTs:c.ts,off:1});overlayCola();iniVista();return true}
+function iniVista(){if(S.D&&!S.iniciado){S.iniciado=1;const ah=grupoAhora();if(ah)S.g=ah.id;S.tab='horario';S.ed=false}if(S.D&&!G(S.g))S.g=S.D.grupos[0]?.id}
+function renderBg(){const m=$('#modal'),ae=document.activeElement;if(S.bgRender&&((m&&m.style.display=='flex')||(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)))){S.pendRender=1;return}render()}
+// --- conexión: prueba real (no se fía de navigator.onLine)
+async function probar(n){for(let i=0;i<n;i++){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),ESPERA_PRUEBA);const r=await fetch(SU+'/auth/v1/health',{headers:{apikey:SK},signal:c.signal,cache:'no-store'});clearTimeout(t);if(r.status<500){NET.debilHasta=0;NET.okHasta=Date.now()+20000;guardaNet();return true}}catch(e){}if(i<n-1)await new Promise(r=>setTimeout(r,1200))}NET.debilHasta=Date.now()+PAUSA_DEBIL;NET.okHasta=0;guardaNet();return false}
+let probando=null;
+async function redOk(forzar,n){if(NET.manual||navigator.onLine===false)return false;if(NET.okHasta>Date.now())return true;if(!forzar&&NET.debilHasta>Date.now())return false;if(!probando)probando=probar(n||2).finally(()=>{probando=null;pintaRed()});return probando}
+// red = sin respuesta; ses = sesión caducada; logico = el servidor ha rechazado la acción
+function clasif(e){const c=String((e&&e.code)||''),m=String((e&&e.message)||e||'');if(c==='PGRST301'||(/JWT|refresh_token/i.test(m)&&!/fetch/i.test(m)))return'ses';if(c)return'logico';if(/fetch|network|abort|timeout|timed out|conexi|load failed|failed to|ECONN|offline|signal/i.test(m)||(e&&e.status>=500))return'red';return'logico'}
+const errTxt=(e,k)=>{const m=String((e&&e.message)||e||'Error');if(/does not exist|schema cache|could not find|PGRST202/i.test(m))return k=='aluDel'?'Falta ejecutar el SQL de la actualización 7 en Supabase':'Falta ejecutar el SQL de las actualizaciones 6, 8 y 9 en Supabase';return m};
+// --- efecto local de cada acción (se aplica al instante y se vuelve a aplicar sobre los datos del servidor mientras esté pendiente)
+function opAplica(op){const d=D();if(!d)return;const a=op.a;d.sesiones=d.sesiones||[];d.cambios=d.cambios||[];
+ const mismo=(x,gid,fe)=>x.grupo_id==gid&&d10(x.fecha)==fe;
+ if(op.k=='ses'){if(a.on){if(a.f=='N'){d.cambios=d.cambios.filter(c=>!mismo(c,a.gid,a.fe));d.sesiones=d.sesiones.filter(s=>!(mismo(s,a.gid,a.fe)&&s.familia!='N'))}else d.sesiones=d.sesiones.filter(s=>!(mismo(s,a.gid,a.fe)&&s.familia=='N'));
+   if(!d.sesiones.some(s=>mismo(s,a.gid,a.fe)&&s.familia==a.f))d.sesiones.push({id:'loc-'+op.id,curso_id:d.curso.id,grupo_id:a.gid,familia:a.f,fecha:a.fe,profesor:a.prof})}
+  else{if(a.f!='N')d.cambios=d.cambios.filter(c=>!(mismo(c,a.gid,a.fe)&&c.familia==a.f));d.sesiones=d.sesiones.filter(s=>!(mismo(s,a.gid,a.fe)&&s.familia==a.f))}}
+ else if(op.k=='cam'){d.cambios=d.cambios.filter(c=>!(c.alumno_id==a.aid&&c.familia==a.f&&d10(c.fecha)==a.fe));d.cambios.push({id:'loc-'+op.id,curso_id:d.curso.id,alumno_id:a.aid,grupo_id:a.gid,familia:a.f,fecha:a.fe,uso:a.uso,motivo:a.motivo})}
+ else if(op.k=='camq')d.cambios=d.cambios.filter(c=>!(c.alumno_id==a.aid&&c.familia==a.f&&d10(c.fecha)==a.fe));
+ else if(op.k=='alu'){const al=d.alumnos.find(x=>x.id==a.id),campos={numero:a.numero,nombre:a.nombre,modalidad:a.modalidad,activo:a.activo,asignaciones:a.asig||{},profesor:a.profesor||'',grupo_id:a.gid};if(al)Object.assign(al,campos);else d.alumnos.push({id:a.id,curso_id:d.curso.id,...campos});d.alumnos.sort((x,y)=>x.numero-y.numero)}
+ else if(op.k=='aluDel'){d.alumnos=d.alumnos.filter(x=>x.id!=a.id);d.cambios=d.cambios.filter(c=>c.alumno_id!=a.id)}}
+function overlayCola(tipos){if(!D())return;for(const op of COLA){if(op.a.cid&&op.a.cid!=D().curso.id)continue;if(tipos&&!tipos.includes(op.k))continue;try{opAplica(op)}catch(e){}}}
+function remapId(t,r){for(const o of COLA)for(const k of['id','aid'])if(o.a[k]==t)o.a[k]=r;salvaCola();const d=D();if(d){(d.alumnos||[]).forEach(x=>{if(x.id==t)x.id=r});(d.cambios||[]).forEach(x=>{if(x.alumno_id==t)x.alumno_id=r})}}
+// --- envío real de cada acción
+async function opEnvia(op){const a=op.a,hoy=fechaLocal(),tmp=/^tmp-/.test(a.id||'');
+ if(op.k=='ses'){
+  if(T){const r=await sb.rpc('gim2_prof_sesion',{p_token:TOKEN,p_grupo:a.gid,p_familia:a.f,p_fecha:a.fe,p_activa:a.on});if(r.error)throw r.error}
+  else{const del=async(tab,fams)=>{let qy=sb.from(tab).delete().eq('grupo_id',a.gid).eq('fecha',a.fe);if(fams)qy=qy.in('familia',fams);const r=await qy;if(r.error)throw r.error};
+   if(a.on){if(a.f=='N'){await del('gim2_cambios');await del('gim2_sesiones',['X','U'])}else await del('gim2_sesiones',['N']);
+    const r=await sb.from('gim2_sesiones').insert({curso_id:a.cid,grupo_id:a.gid,familia:a.f,fecha:a.fe,profesor:a.prof});if(r.error&&r.error.code!='23505')throw r.error}
+   else{if(a.f!='N')await del('gim2_cambios',[a.f]);await del('gim2_sesiones',[a.f])}}}
+ else if(op.k=='cam'){
+  if(T){const p={p_token:TOKEN,p_alumno:a.aid,p_familia:a.f,p_uso:a.uso,p_motivo:a.motivo};if(a.fe!=hoy)p.p_fecha=a.fe;const r=await sb.rpc('gim2_prof_cambio',p);if(r.error)throw r.error}
+  else{let r=await sb.from('gim2_cambios').delete().eq('alumno_id',a.aid).eq('familia',a.f).eq('fecha',a.fe);if(r.error)throw r.error;r=await sb.from('gim2_cambios').insert({curso_id:a.cid,alumno_id:a.aid,grupo_id:a.gid,familia:a.f,fecha:a.fe,uso:a.uso,motivo:a.motivo});if(r.error)throw r.error}}
+ else if(op.k=='camq'){
+  if(T){const p={p_token:TOKEN,p_alumno:a.aid,p_familia:a.f};if(a.fe!=hoy)p.p_fecha=a.fe;const r=await sb.rpc('gim2_prof_cambio_quitar',p);if(r.error)throw r.error}
+  else{const r=await sb.from('gim2_cambios').delete().eq('alumno_id',a.aid).eq('familia',a.f).eq('fecha',a.fe);if(r.error)throw r.error}}
+ else if(op.k=='alu'){
+  if(T){const r=await sb.rpc('gim2_prof_alumno',{p_token:TOKEN,p_id:tmp?null:a.id,p_grupo:a.grupo,p_numero:a.numero,p_nombre:a.nombre,p_modalidad:a.modalidad,p_activo:a.activo,p_asig:a.asig||{}});if(r.error)throw r.error;if(tmp&&r.data)remapId(a.id,r.data)}
+  else{const row={grupo_id:a.gid,numero:a.numero,nombre:a.nombre,modalidad:a.modalidad,activo:a.activo,asignaciones:a.asig||{},profesor:a.profesor||''};
+   const r=await(a.nuevo?sb.from('gim2_alumnos').insert({...row,id:a.id,curso_id:a.cid}):sb.from('gim2_alumnos').update(row).eq('id',a.id));if(r.error&&!(a.nuevo&&r.error.code=='23505'))throw r.error}}
+ else if(op.k=='aluDel'){
+  if(T){const r=await sb.rpc('gim2_prof_alumno_eliminar',{p_token:TOKEN,p_id:a.id});if(r.error)throw r.error}
+  else{const r=await sb.from('gim2_alumnos').delete().eq('id',a.id);if(r.error)throw r.error}}}
+// --- vaciar la cola, en orden. Si no hay red se para y se queda guardado; si el servidor la rechaza, pasa a «con problema»
+async function enviarCola(forzar){if(FLUSH||!COLA.length)return false;if(NET.manual)return false;if(!(await redOk(forzar)))return false;
+ FLUSH=true;pintaRed();let hizo=false;
+ try{while(COLA.length){const op=COLA[0];try{await opEnvia(op);COLA.shift();salvaCola();hizo=true}
+   catch(e){const k=clasif(e);if(k=='red'){NET.debilHasta=Date.now()+PAUSA_DEBIL;NET.okHasta=0;guardaNet();S.off=1;break}if(k=='ses'){NET.sesion=1;break}
+    COLA.shift();salvaCola();const msg=errTxt(e,op.k);CONF.push({op,msg,ts:Date.now()});salvaConf();hizo=true;if(!op.esperando)toast('No se pudo enviar «'+opTxt(op)+'»: '+msg,1)}}}
+ finally{FLUSH=false;pintaRed()}
+ if(hizo)NET.sesion=0;return hizo}
+// --- anotar una acción: efecto local inmediato + cola + intento de envío
+async function accion(k,a){const d=D(),op={id:uid(),ts:Date.now(),k,a:{cid:d.curso.id,...a}};ACC_ERR='';
+ COLA.push(op);salvaCola();opAplica(op);guardaCacheSoon();pintaRed();
+ op.esperando=true;await Promise.race([enviarCola(),new Promise(r=>setTimeout(r,1500))]);op.esperando=false;
+ const fi=CONF.findIndex(c=>c.op.id==op.id);
+ if(fi>=0){const c=CONF.splice(fi,1)[0];salvaConf();ACC_ERR=c.msg;toast(c.msg,1);pintaRed();if(k=='alu'||k=='aluDel')await cargar().catch(()=>{});else await cargaUsos();return false}
+ if(COLA.some(o=>o.id==op.id)){if(Date.now()-ultAviso>20000){ultAviso=Date.now();toast(NET.sesion?'Tu sesión ha caducado: entra de nuevo para enviar lo pendiente':'Sin cobertura: guardado en el dispositivo · se enviará solo')}return true}
+ if(!COLA.length&&(k=='ses'||k=='cam'||k=='camq'))await cargaUsos();
+ guardaCacheSoon();return true}
+// --- cargar: primero se envía lo pendiente; sin cobertura se usa la copia del dispositivo
+async function cargar(){await enviarCola();
+ if(!(await redOk())){pintaRed();return cargaLocal()}
+ QUIET=true;try{await cargarRed();S.off=0;S.datosTs=Date.now();guardaCache()}
+ catch(e){if(clasif(e)=='red'){NET.debilHasta=Date.now()+PAUSA_DEBIL;NET.okHasta=0;guardaNet();return cargaLocal()}throw e}
+ finally{QUIET=false;pintaRed()}}
+async function cargaLocal(){if(!S.D&&!(await cargaCache())){$('#app').innerHTML='<main><div class="card"><h2>Sin conexión</h2><p class="mu">Todavía no hay datos guardados en este dispositivo. Abre GIM una vez con cobertura y a partir de ahí podrás usarlo sin conexión.</p><button class="b" onclick="cargar()">Reintentar</button></div></main>';return}
+ S.off=1;iniVista();renderBg()}
+// --- indicador y panel de conexión
+function netEstado(){if(NET.manual)return{c:'man',t:'Modo sin conexión activado'};if(navigator.onLine===false)return{c:'off',t:'Sin conexión'};if(NET.debilHasta>Date.now())return{c:'off',t:'Sin cobertura o muy débil'};if(FLUSH)return{c:'sync',t:'Enviando…'};return{c:'ok',t:'Conectado'}}
+function netHtml(){const e=netEstado(),n=COLA.length,cf=CONF.length;return `<span class="nd ${cf?'bad':e.c}"></span>${IC.red}${n?`<b class="nn">${n}</b>`:cf?'<b class="nn r">!</b>':''}`}
+function pintaRed(){const b=$('#netb');if(b){b.innerHTML=netHtml();b.title=netEstado().t+(COLA.length?' · '+COLA.length+' sin enviar':'')}}
+const MOTL={olvido:'olvida la flauta',averiado:'instrumento averiado',ausente:'ausente',cambio:'cambio de instrumento'};
+function opTxt(op){const d=D()||{},a=op.a,gn=((d.grupos||[]).find(x=>x.id==a.gid)||{}).nombre||a.grupo||'',an=((d.alumnos||[]).find(x=>x.id==(a.aid||a.id))||{}).nombre||a.nombre||'alumno/a',f=a.fe?fd(a.fe):'',fam=a.f=='X'?'xilófonos':a.f=='U'?'ukeleles':'';
+ if(op.k=='ses')return a.on?(a.f=='N'?'No se tocó':'Clase práctica de '+fam)+' · '+gn+' · '+f:'Quitar registro de '+(a.f=='N'?'«no se tocó»':fam)+' · '+gn+' · '+f;
+ if(op.k=='cam')return 'Cambio ('+(MOTL[a.motivo]||a.motivo)+') · '+an+' · '+f;if(op.k=='camq')return 'Deshacer cambio · '+an+' · '+f;
+ if(op.k=='alu')return (a.nuevo?'Alta de ':'Cambios en ')+an;return 'Eliminar a '+an}
+function redModal(){const e=netEstado(),ts=S.datosTs?new Date(S.datosTs).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
+ modal(`<h3 style="margin:0 0 8px">Conexión</h3><p style="margin:4px 0"><span class="rd ${CONF.length?'bad':e.c}"></span><b>${e.t}</b></p>
+ <p class="mu" style="margin:2px 0 8px">${S.off?'Estás viendo la copia guardada en este dispositivo (datos del '+ts+').':'Datos actualizados: '+ts+'.'}${NET.sesion?' <b style="color:var(--er)">Tu sesión ha caducado: entra de nuevo para enviar lo pendiente.</b>':''}</p>
+ ${COLA.length?`<b>Pendiente de enviar (${COLA.length})</b><ul class="rlist">${COLA.map(o=>`<li><span>${esc(opTxt(o))}</span></li>`).join('')}</ul>`:'<p class="mu" style="margin:2px 0 8px">No hay nada pendiente de enviar.</p>'}
+ ${CONF.length?`<b style="color:var(--er)">No se han podido aplicar (${CONF.length})</b><p class="mu" style="margin:2px 0">El servidor las ha rechazado (por ejemplo, porque otra persona cambió lo mismo). Revísalas y repítelas si hace falta.</p><ul class="rlist">${CONF.map((c,i)=>`<li class="cf"><span>${esc(opTxt(c.op))}<br><small>${esc(c.msg)}</small></span><button class="b s" onclick="descartaConf(${i})">Descartar</button></li>`).join('')}</ul>`:''}
+ <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" ${NET.manual?'checked':''} onchange="modoManual(this.checked)"> Modo sin conexión (no intentar conectar hasta que lo quites)</label>
+ <div class="row"><button class="b" onclick="syncAhora()">Sincronizar ahora</button><span style="flex:1"></span><button class="b s" onclick="cerrar()">Cerrar</button></div>`,true)}
+function descartaConf(i){CONF.splice(i,1);salvaConf();pintaRed();redModal()}
+function modoManual(v){NET.manual=!!v;if(!v){NET.debilHasta=0;NET.okHasta=0}guardaNet();pintaRed();if(!v)enviarCola();redModal()}
+async function syncAhora(){if(NET.manual)return toast('Quita antes el modo sin conexión',1);toast('Comprobando conexión…');
+ if(!(await redOk(true,3))){pintaRed();redModal();return toast('Sigue sin haber cobertura: se reintentará solo',1)}
+ await enviarCola(true);cerrar();try{await cargar()}catch(e){}toast(COLA.length?'Quedan '+COLA.length+' cambios por enviar':'Todo sincronizado ✓')}
+// --- cuándo se envía: al volver la señal, al ocultar la pantalla / cerrar y cada minuto mientras quede algo
+async function refrescaBg(){if(S.cargandoBg)return;S.cargandoBg=1;S.bgRender=1;try{await cargar()}catch(e){}S.bgRender=0;S.cargandoBg=0}
+addEventListener('online',()=>{NET.debilHasta=0;NET.okHasta=0;guardaNet();pintaRed();enviarCola().then(()=>refrescaBg())});
+addEventListener('offline',()=>{NET.okHasta=0;pintaRed()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden'){guardaCache();enviarCola()}else{pintaRed();if(COLA.length)enviarCola()}});
+addEventListener('pagehide',()=>{enviarCola()});
+addEventListener('beforeunload',e=>{if(COLA.length){e.preventDefault();e.returnValue=''}});
+setInterval(async()=>{if(COLA.length)await enviarCola();if(S.off&&!COLA.length&&!NET.manual&&await redOk())refrescaBg();pintaRed()},60000);
+
+async function cargarRed(){S.cal=null;S.stAll=null;
  if(T){const d=await q(sb.rpc('gim2_prof_datos',{p_token:TOKEN}));S.D={...d,curso:{...d.curso,config:d.config||{}},tipos:d.curso.tipos||TIPOS};try{const r=await sb.rpc('gim2_prof_stats',{p_token:TOKEN});if(r.error||!r.data)throw 0;S.stRows=r.data.rows||[];S.D.curso.config.instrNuevo=r.data.instrNuevo||{};S.stFalla=false}catch(e){S.stRows=null;S.stFalla=true}await cargaUsos()}
- else{const{data:{session}}=await Promise.race([sb.auth.getSession(),new Promise(r=>setTimeout(()=>r({data:{session:null}}),8000))]);if(!session)return authView();
+ else{const sr=await Promise.race([sb.auth.getSession(),new Promise(r=>setTimeout(()=>r({tm:1}),4000))]);if(sr.tm)throw new Error('Sin conexión: no se pudo comprobar la sesión');const session=sr.data&&sr.data.session;if(!session){S.D=null;return authView()}
   S.cursos=await q(sb.from('gim2_cursos').select('*').order('nombre',{ascending:false}));if(!S.cursos.find(c=>c.id==S.cid))S.cid=S.cursos[0]?.id;
   const c=S.cursos.find(c=>c.id==S.cid);S.D=null;
   if(c){const sel=(t,o)=>q(sb.from(t).select('*').eq('curso_id',c.id).order(o,{ascending:o=='fecha_reporte'?false:true}));
    const[g,a,i,n,e]=await Promise.all([sel('gim2_grupos','nombre'),sel('gim2_alumnos','numero'),sel('gim2_instrumentos','num'),sel('gim2_incidencias','fecha_reporte'),sel('gim2_enlaces','creado_en')]);
    S.D={curso:c,grupos:g,alumnos:a,instrumentos:i,incidencias:n,tipos:c.config?.tipos||TIPOS};S.enl=e;await cargaUsos()}}
- if(S.D&&!S.iniciado){S.iniciado=1;const ah=grupoAhora();if(ah)S.g=ah.id;S.tab='horario';S.ed=false}
- if(S.D&&!G(S.g))S.g=S.D.grupos[0]?.id;render()}
+ overlayCola();iniVista();renderBg()}
 const cod=(a,k)=>a.asignaciones?.[k]||'';
 function updAl(id,ch){const a=D().alumnos.find(x=>x.id==id);return guardaAl({id,grupo:G(a.grupo_id).nombre,numero:a.numero,nombre:a.nombre,modalidad:a.modalidad,activo:a.activo,asig:a.asignaciones,profesor:a.profesor,...ch})}
 function asig(id,k,v){const a=D().alumnos.find(x=>x.id==id),n={...a.asignaciones};v?n[k]=v:delete n[k];updAl(id,{asig:n})}
@@ -688,21 +818,16 @@ const SES=()=>(D()&&D().sesiones)||[],CAM=()=>(D()&&D().cambios)||[];
 const nomF=f=>({X:'xilófonos',U:'ukeleles'})[f]||String(f),nomS=f=>({X:'xilófono',U:'ukelele'})[f]||String(f);
 const MOT={olvido:'olvidó la flauta',averiado:'cambio por avería',ausente:'ausente',cambio:'cambio de instrumento'};
 const aluTxt=r=>esc((r.number?'nº'+r.number+' ':'')+(r.student||''))+(r.motivo?` <i>· ${esc(MOT[r.motivo]||'cambio')}</i>`:'');
-const usosErr=e=>/does not exist|schema cache|relation|function|gim2_sesiones|gim2_cambios|check constraint|violates|Familia de instrumento no valida/i.test((e&&e.message)||'')?'Falta ejecutar el SQL de las actualizaciones 6 y 8 en Supabase':((e&&e.message)||'No se pudo guardar');
+const usosErr=e=>/does not exist|schema cache|relation|function|gim2_sesiones|gim2_cambios|check constraint|violates|Familia de instrumento no valida/i.test((e&&e.message)||'')?'Falta ejecutar el SQL de las actualizaciones 6, 8 y 9 en Supabase':((e&&e.message)||'No se pudo guardar');
 const sesDe=(gid,f,fe)=>SES().find(s=>s.grupo_id==gid&&s.familia==f&&d10(s.fecha)==(fe||fechaLocal())),camDe=(aid,f,fe)=>CAM().find(c=>c.alumno_id==aid&&c.familia==f&&d10(c.fecha)==(fe||fechaLocal()));
 const esMio=g=>misGrupos().has(g.nombre),puedeG=g=>!T||esMio(g),OLV=()=>({aviso:+((CF().olvidos||{}).aviso)||3,rojo:+((CF().olvidos||{}).rojo)||5});
 async function cargaUsos(){const d=D();if(!d)return;try{
   if(T){const r=await sb.rpc('gim2_prof_usos',{p_token:TOKEN});if(r.error)throw r.error;d.sesiones=(r.data&&r.data.sesiones)||[];d.cambios=(r.data&&r.data.cambios)||[]}
   else{const[a,b]=await Promise.all([sb.from('gim2_sesiones').select('*').eq('curso_id',d.curso.id),sb.from('gim2_cambios').select('*').eq('curso_id',d.curso.id)]);if(a.error)throw a.error;if(b.error)throw b.error;d.sesiones=a.data||[];d.cambios=b.data||[]}
-  d.usosFalta=false}catch(e){d.sesiones=[];d.cambios=[];d.usosFalta=true}}
+  d.usosFalta=false;overlayCola(['ses','cam','camq','aluDel'])}catch(e){if(clasif(e)=='red')return;d.sesiones=[];d.cambios=[];d.usosFalta=true}}
 // --- registrar o quitar una clase práctica
-async function setCambio(aid,f,uso,motivo){const d=D(),a=d.alumnos.find(x=>x.id==aid),fe=fechaLocal();try{
-  if(T){const r=await sb.rpc('gim2_prof_cambio',{p_token:TOKEN,p_alumno:aid,p_familia:f,p_uso:uso,p_motivo:motivo});if(r.error)throw r.error}
-  else{let r=await sb.from('gim2_cambios').delete().eq('alumno_id',aid).eq('familia',f).eq('fecha',fe);if(r.error)throw r.error;r=await sb.from('gim2_cambios').insert({curso_id:d.curso.id,alumno_id:aid,grupo_id:a.grupo_id,familia:f,fecha:fe,uso,motivo});if(r.error)throw r.error}
-  await cargaUsos();return true}catch(e){toast(usosErr(e),1);return false}}
-async function quitaCambio(aid,f){try{if(T){const r=await sb.rpc('gim2_prof_cambio_quitar',{p_token:TOKEN,p_alumno:aid,p_familia:f});if(r.error)throw r.error}
-  else{const r=await sb.from('gim2_cambios').delete().eq('alumno_id',aid).eq('familia',f).eq('fecha',fechaLocal());if(r.error)throw r.error}
-  await cargaUsos();return true}catch(e){toast(usosErr(e),1);return false}}
+async function setCambio(aid,f,uso,motivo){const a=D().alumnos.find(x=>x.id==aid);return accion('cam',{aid,f,uso,motivo,fe:fechaLocal(),gid:a.grupo_id})}
+async function quitaCambio(aid,f){return accion('camq',{aid,f,fe:fechaLocal()})}
 // --- qué usa cada alumno del grupo en la sesión: código, 'flauta', 'ninguno' (ausente) o 'sin' (sin instrumento asignado)
 function efectivos(gid,f,fe){const o={};D().alumnos.filter(a=>a.grupo_id==gid&&a.activo).forEach(a=>{const ch=camDe(a.id,f,fe),c=cod(a,f);o[a.id]={a,ch,asig:c,uso:ch?ch.uso:(c||(f=='X'&&a.modalidad=='flauta'?'flauta':'sin')),motivo:ch?ch.motivo:''}});return o}
 // siguiente instrumento libre: el que sigue al más alto asignado en el grupo; los de alumnos ausentes o cambiados van al final
@@ -799,13 +924,12 @@ function reactivar(id){const a=D().alumnos.find(x=>x.id==id),ocup=new Set();D().
  const as=a.asignaciones||{},mant={},perd=[];for(const k in as){if(ocup.has(as[k]))perd.push(as[k]);else mant[k]=as[k]}
  if(perd.length)toast(perd.join(', ')+' ya lo tiene otro alumno: '+nomNat(a.nombre)+' vuelve sin ese instrumento');updAl(id,{activo:true,asig:mant})}
 async function delAl(id){const a=D().alumnos.find(x=>x.id==id);if(!confirm('¿Eliminar definitivamente a '+a.nombre+'?\nSe borra también su historial de olvidos y cambios y no se puede deshacer.\nSi puede volver, es mejor «Dar de baja».'))return;
- try{if(T){const r=await sb.rpc('gim2_prof_alumno_eliminar',{p_token:TOKEN,p_id:id});if(r.error)throw r.error}else{const r=await sb.from('gim2_alumnos').delete().eq('id',id);if(r.error)throw r.error}toast('Alumno/a eliminado');cargar()}
- catch(e){toast(/does not exist|schema cache|function/i.test((e&&e.message)||'')?'Falta ejecutar el SQL de la actualización 7 en Supabase':((e&&e.message)||'No se pudo eliminar'),1)}}
+ if(/^tmp-/.test(id)){COLA=COLA.filter(o=>!(o.a.id==id||o.a.aid==id));salvaCola();D().alumnos=D().alumnos.filter(x=>x.id!=id);guardaCacheSoon();toast('Alumno/a eliminado');return render()}
+ if(await accion('aluDel',{id})){toast('Alumno/a eliminado');cargar()}}
 // ===== Alta en un puesto concreto de la lista: los siguientes se corren un puesto =====
-async function guardaAlRaw(a){
- if(T)await q(sb.rpc('gim2_prof_alumno',{p_token:TOKEN,p_id:a.id||null,p_grupo:a.grupo,p_numero:a.numero,p_nombre:a.nombre,p_modalidad:a.modalidad,p_activo:a.activo,p_asig:a.asig||{}}));
- else{const row={grupo_id:D().grupos.find(g=>g.nombre==a.grupo).id,numero:a.numero,nombre:a.nombre,modalidad:a.modalidad,activo:a.activo,asignaciones:a.asig||{},profesor:a.profesor||''};
-  await q(a.id?sb.from('gim2_alumnos').update(row).eq('id',a.id):sb.from('gim2_alumnos').insert({...row,curso_id:D().curso.id}))}}
+async function guardaAlRaw(a){const g=D().grupos.find(x=>x.nombre==a.grupo),nuevo=!a.id;
+ const ok=await accion('alu',{id:a.id||((T?'tmp-':'')+uid()),nuevo,gid:g.id,grupo:a.grupo,numero:a.numero,nombre:a.nombre,modalidad:a.modalidad,activo:a.activo,asig:a.asig||{},profesor:a.profesor||''});
+ if(!ok)throw new Error(ACC_ERR||'No se pudo guardar')}
 async function guardaAl(a){await guardaAlRaw(a);cargar()}
 // Insertar en el puesto p: del último hacia atrás, cada alumno pasa al número del siguiente (el último, a un número nuevo).
 // Así nunca coinciden dos números y, si algo falla a medias, la lista sigue ordenada.
@@ -820,13 +944,7 @@ async function addAl(){const n=$('#an').value.trim();if(!n)return toast('Escribe
 // ===== Clases prácticas: práctica (X/U) o «no se tocó» (N); cambios de sesión; tramos de reparto; ficha del alumno =====
 const cap=s=>String(s).charAt(0).toUpperCase()+String(s).slice(1),SESP=()=>SES().filter(s=>s.familia!='N');
 const sinPr=(gid,fe)=>SES().some(s=>s.grupo_id==gid&&s.familia=='N'&&d10(s.fecha)==(fe||fechaLocal()));
-async function regSesion(gid,f,on,fecha){const d=D(),fe=fecha||fechaLocal();try{
-  if(T){const r=await sb.rpc('gim2_prof_sesion',{p_token:TOKEN,p_grupo:gid,p_familia:f,p_fecha:fe,p_activa:on});if(r.error)throw r.error}
-  else{const del=async(tab,fams)=>{let qy=sb.from(tab).delete().eq('grupo_id',gid).eq('fecha',fe);if(fams)qy=qy.in('familia',fams);const r=await qy;if(r.error)throw r.error};
-   if(on){if(f=='N'){await del('gim2_cambios');await del('gim2_sesiones',['X','U'])}else await del('gim2_sesiones',['N']);
-    const r=await sb.from('gim2_sesiones').insert({curso_id:d.curso.id,grupo_id:gid,familia:f,fecha:fe,profesor:esMio(G(gid))?JEFE:'Jefatura'});if(r.error&&r.error.code!='23505')throw r.error}
-   else{if(f!='N')await del('gim2_cambios',[f]);await del('gim2_sesiones',[f])}}
-  await cargaUsos();return true}catch(e){toast(usosErr(e),1);return false}}
+async function regSesion(gid,f,on,fecha){return accion('ses',{gid,f,on:!!on,fe:fecha||fechaLocal(),prof:esMio(G(gid))?JEFE:'Jefatura'})}
 // --- tramos de reparto (se definen en Administración, por curso) y responsables de cada grupo (solo se elige alumnado)
 const TRAMOS_DEF={U:[{id:'U1',n:'Armario 1',d:1,h:15,k:2},{id:'U2',n:'Armario 2',d:16,h:0,k:2}],X:[{id:'X1',n:'',d:1,h:5,k:1},{id:'X2',n:'',d:6,h:10,k:1},{id:'X3',n:'',d:11,h:15,k:1},{id:'X4',n:'',d:16,h:20,k:1},{id:'X5',n:'',d:21,h:0,k:1}]};
 const rangoTxt=r=>(r.n?r.n+' · ':'')+(r.h?'del '+r.d+' al '+r.h:'del '+r.d+' en adelante');
@@ -952,12 +1070,13 @@ const IC={
  buscar:'<svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3"/><path d="M20.5 20.5l-5.2-5.2"/></svg>',
  luna:'<svg viewBox="0 0 24 24"><path d="M20 14.6A8.4 8.4 0 1 1 9.4 4a6.9 6.9 0 0 0 10.6 10.6z"/></svg>',
  sol:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.3M12 19.2v2.3M2.5 12h2.3M19.2 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>',
- salir:'<svg viewBox="0 0 24 24"><path d="M14.5 4H19a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4.5M10 8l-4 4 4 4M6 12h10"/></svg>'};
+ salir:'<svg viewBox="0 0 24 24"><path d="M14.5 4H19a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4.5M10 8l-4 4 4 4M6 12h10"/></svg>',
+ red:'<svg viewBox="0 0 24 24"><path d="M2.8 9.2a13 13 0 0 1 18.4 0M5.8 12.4a8.8 8.8 0 0 1 12.4 0M8.8 15.6a4.5 4.5 0 0 1 6.4 0"/><circle cx="12" cy="19" r=".9" fill="currentColor"/></svg>'};
 const navBadge=k=>{if(k=='incidencias'){const n=((D()||{}).incidencias||[]).filter(x=>x.estado=='open'&&grav(x)=='rotura').length;return n?`<span class="nb r" title="${n} grave${n>1?'s':''} abierta${n>1?'s':''}">${n}</span>`:''}
  if(k=='horario'){const n=pendientes().length;return n?`<span class="nb a" title="${n} clase${n>1?'s':''} sin confirmar">${n}</span>`:''}return ''};
 function theme(t){if(t==null)t=!document.body.classList.contains('dark');document.body.classList.toggle('dark',t);localStorage.setItem('gim_theme',t?'d':'l');document.querySelectorAll('.thbtn').forEach(b=>b.innerHTML=t?IC.sol:IC.luna)}
 function render(){const d=S.D,dark=document.body.classList.contains('dark');
- $('#app').innerHTML=`<header><img src="${LOGO_GIM}" alt="GIM"><div><b>GIM · Instrumentos Musicales</b><small>IES INFANTA ELENA · DEPARTAMENTO DE MÚSICA</small><i class="by">by Manuel Esteve</i></div>${T?`<span class="pill">${esc(d?.curso.nombre)}</span>`:`<select onchange="S.cid=this.value;S.g=null;S.stC=null;S.stRows=null;cargar()">${opt(S.cursos.map(c=>[c.id,c.nombre]),S.cid)}</select>`}<span style="flex:1"></span>${d?`<button class="ib" onclick="buscar()" title="Buscar (Cmd/Ctrl+K)">${IC.buscar}</button>`:''}<button class="ib thbtn" onclick="theme()" title="Cambiar tema">${dark?IC.sol:IC.luna}</button><button class="ib" onclick="salir()" title="Salir">${IC.salir}</button></header>${T?`<div class="ban">Modo profesor/a · ${esc(d?.profesor)}</div>`:''}
+ $('#app').innerHTML=`<header><img src="${LOGO_GIM}" alt="GIM"><div><b>GIM · Instrumentos Musicales</b><small>IES INFANTA ELENA · DEPARTAMENTO DE MÚSICA</small><i class="by">by Manuel Esteve</i></div>${T?`<span class="pill">${esc(d?.curso.nombre)}</span>`:`<select onchange="S.cid=this.value;S.g=null;S.stC=null;S.stRows=null;cargar()">${opt(S.cursos.map(c=>[c.id,c.nombre]),S.cid)}</select>`}<span style="flex:1"></span><button class="ib nb" id="netb" onclick="redModal()" title="Conexión">${netHtml()}</button>${d?`<button class="ib" onclick="buscar()" title="Buscar (Cmd/Ctrl+K)">${IC.buscar}</button>`:''}<button class="ib thbtn" onclick="theme()" title="Cambiar tema">${dark?IC.sol:IC.luna}</button><button class="ib" onclick="salir()" title="Salir">${IC.salir}</button></header>${T?`<div class="ban">Modo profesor/a · ${esc(d?.profesor)}</div>`:''}
  <div class="shell${d?'':' one'}">${d?`<aside class="side"><nav>${nTabs().map(([k,n])=>`<button class="${S.tab==k?'on':''}" onclick="S.tab='${k}';S.ed=false;S.fade=1;render()"><i class="ic">${IC[k]}</i><span>${n}</span>${navBadge(k)}</button>`).join('')}</nav></aside>`:''}<main class="${S.fade?'fade':''}">${d?V[S.tab]():`<div class="card"><h2>Bienvenido/a</h2><p class="mu">Crea tu primer curso (con los grupos e instrumentos habituales) o importa la copia de la app anterior.</p><div class="row"><button class="b" onclick="nuevoCurso()">+ Crear curso</button><label class="b s">Importar copia (.json)<input type="file" accept=".json" hidden onchange="importar(this.files[0])"></label></div></div>`}</main></div>`;S.fade=0}
 
 // ===== Estadísticas: lo más útil arriba, más datos de clases prácticas, uso, olvidos y averías; informe del periodo =====
@@ -1147,12 +1266,15 @@ function pdfGrupo(){const g=G(S.g),p=groupPalette(g.nombre),prof=[...new Set(Obj
  pdf('Instrumentos asignados · '+esc(g.nombre),`<style>#imp .gtab td,#imp .gtab th{padding:${pad};font-size:${fs}}</style><div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><span style="padding:5px 24px;border-radius:99px;font-weight:800;font-size:17pt;background:${p.bg};border-left:10px solid ${p.accent}">${esc(g.nombre)}</span>${prof?`<span style="font-size:11pt"><b>Profesor/a:</b> ${esc(prof)}</span>`:''}<span style="color:#766b7c">${n} alumnos/as</span></div>
  <table class="gtab" style="width:100%"><tr><th>Nº</th><th>Alumno/a</th><th>Modalidad</th>${D().tipos.map(t=>`<th>${esc(t.name)}</th>`).join('')}</tr>${al.map(a=>`<tr><td><b>${nl(a)}</b></td><td>${esc(a.nombre)}</td><td>${esc(a.modalidad)}</td>${D().tipos.map(t=>`<td>${chip(a,t)}</td>`).join('')}</tr>`).join('')}</table><p style="font-size:8pt;color:#766b7c;margin-top:6px"><span style="color:#e0a100">●</span> instrumento con deterioro · <span style="color:#b42318">●</span> instrumento con rotura</p>`)}
 
-if(T)cargar().catch(()=>{$('#app').innerHTML='<main><div class="card"><h2>Enlace no válido</h2><p class="mu">Ha caducado o ha sido revocado. Pídele uno nuevo al jefe de departamento.</p></div></main>'});else cargar();
+(async()=>{S.bgRender=1;try{if(await cargaCache()){pintaRed();render()}}catch(e){}
+ try{await cargar()}catch(e){if(T&&clasif(e)!='red'){try{await kvDel(DK)}catch(_){}S.D=null;$('#app').innerHTML='<main><div class="card"><h2>Enlace no válido</h2><p class="mu">Ha caducado o ha sido revocado. Pídele uno nuevo al jefe de departamento.</p></div></main>'}}
+ S.bgRender=0;if(S.pendRender&&!$('#modal').style.display.includes('flex')){S.pendRender=0;render()}})();
 </script><script>(function(){var U=['supabase.min.js','https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js','https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js'];
 function msg(x){var m=document.getElementById('bootmsg');if(m)m.textContent=x}
+if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){try{navigator.serviceWorker.register('sw.js').catch(function(){})}catch(e){}}
 function arranca(){var s=document.createElement('script');s.text=document.getElementById('gim-main').textContent;document.body.appendChild(s)}
 function carga(i){if(window.supabase)return arranca();
  if(i>=U.length)return fallo('No se pudo cargar la librería de Supabase desde ningún servidor. Es probable que un bloqueador de contenido o la red lo impida. Prueba en una ventana privada o con otra conexión.');
- msg(' · conectando ('+(i+1)+' de '+U.length+')…');var s=document.createElement('script'),t=setTimeout(function(){s.onload=s.onerror=null;carga(i+1)},7000);
+ msg(' · conectando ('+(i+1)+' de '+U.length+')…');var s=document.createElement('script'),t=setTimeout(function(){s.onload=s.onerror=null;carga(i+1)},5000);
  s.onload=function(){clearTimeout(t);window.supabase?arranca():carga(i+1)};s.onerror=function(){clearTimeout(t);carga(i+1)};s.src=U[i];document.head.appendChild(s)}
 carga(0)})();</script></body></html>
